@@ -1,0 +1,128 @@
+/* Container */
+.deals-container {
+  padding: 20px;
+  background: linear-gradient(to right, #f9fafc, #f1f5ff);
+  min-height: 100vh;
+}
+
+/* Heading */
+.deals-heading {
+  font-size: 24px;
+  font-weight: bold;
+  margin-bottom: 20px;
+  color: #333;
+  text-align: center;
+}
+
+/* Table */
+.deals-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border-radius: 10px;
+  overflow: visible;
+  box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.deals-table th,
+.deals-table td {
+  padding: 12px 15px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+}
+
+.deals-table th {
+  background: #28a745;
+  color: #fff;
+  font-weight: 600;
+}
+
+.deals-table tr:nth-child(even) {
+  background: #f8f9fc;
+}
+
+.deals-table tr:hover {
+  background: #f1fff5;
+}
+
+/* Status Dropdown */
+.status-dropdown {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid #ccc;
+  font-size: 13px;
+  background: #fff;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.status-dropdown:hover {
+  border-color: #28a745;
+  box-shadow: 0 0 5px rgba(40,167,69,0.3);
+}
+
+.status-dropdown.junk {
+  background: #f8d7da;
+  color: #721c24;
+  font-weight: bold;
+  border: 1px solid #f5c6cb;
+}
+
+.junk-option {
+  color: red;
+  font-weight: 600;
+}
+
+/* Buttons */
+.actions { display: inline-flex; align-items: center; gap: 6px; }
+.delete-btn {
+  padding: 6px 12px;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: #dc3545;
+  color: white;
+}
+.kebab-menu-container { position: relative; display: inline-block; }
+.kebab-btn {
+  width: 28px; height: 28px; border-radius: 6px; border: 1px solid #d0d7de; background: #fff; cursor: pointer;
+}
+.kebab-dropdown {
+  position: absolute; right: 0; top: 32px; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+  display: flex; flex-direction: column; min-width: 160px; z-index: 2000; padding: 8px;
+}
+.kebab-dropdown .update-btn,
+.kebab-dropdown .delete-btn {
+  margin: 0; width: 100%; text-align: left; padding: 8px 10px;
+}
+
+.delete-btn:hover {
+  background: #a71d2a;
+}
+
+/* Empty State */
+.no-deals {
+  text-align: center;
+  font-size: 16px;
+  padding: 20px;
+  color: #777;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .deals-table {
+    font-size: 12px;
+  }
+
+  .delete-btn {
+    font-size: 11px;
+    padding: 5px 8px;
+  }
+
+  .status-badge {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+}
