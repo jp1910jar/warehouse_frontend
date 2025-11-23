@@ -3,8 +3,9 @@ import "./Deal.css";
 
 const Deals = () => {
   const [deals, setDeals] = useState([]);
-  const [editDeal, setEditDeal] = useState(null); // store deal for update
-  const [updateData, setUpdateData] = useState({}); // partial updates
+  const [editDeal, setEditDeal] = useState(null);
+  const [updateData, setUpdateData] = useState({});
+  const [updateImage, setUpdateImage] = useState(null);
   const [popup, setPopup] = useState({ show: false, message: "", type: "" });
   const [expandedRowIds, setExpandedRowIds] = useState(new Set());
   const [openMenuRowId, setOpenMenuRowId] = useState(null);
@@ -15,7 +16,6 @@ const Deals = () => {
       const res = await fetch("http://localhost:5000/api/crm/getCrmDeal");
       const data = await res.json();
 
-      // Initialize dealStatus if missing
       const normalizedDeals = data.map((d) => ({
         ...d,
         dealStatus: d.dealStatus || "qualified",
@@ -29,6 +29,11 @@ const Deals = () => {
 
   useEffect(() => {
     fetchDeals();
+
+    // optional: listen for convert event to refresh
+    const handler = () => fetchDeals();
+    window.addEventListener("crm-converted", handler);
+    return () => window.removeEventListener("crm-converted", handler);
   }, []);
 
   // Delete deal
@@ -47,13 +52,10 @@ const Deals = () => {
 
   // Open update popup
   const handleEdit = (deal) => {
-  setEditDeal({
-    ...deal,
-    dealStatus: deal.dealStatus || "qualified", // initialize if missing
-  });
-  setUpdateData({});
-};
-
+    setEditDeal({ ...deal, dealStatus: deal.dealStatus || "qualified" });
+    setUpdateData({});
+    setUpdateImage(null);
+  };
 
   // Handle input change in update form
   const handleUpdateChange = (e) => {
@@ -61,30 +63,41 @@ const Deals = () => {
     setUpdateData((prev) => ({ ...prev, [name]: value }));
   };
 
+  const handleUpdateImage = (e) => {
+    setUpdateImage(e.target.files?.[0] || null);
+  };
+
   // Submit update (send only changed fields + dealStatus)
- const handleUpdateSubmit = async (e) => {
-  e.preventDefault();
+  const handleUpdateSubmit = async (e) => {
+    e.preventDefault();
 
-  if (!editDeal) return;
+    if (!editDeal) return;
 
-  try {
-    const updatedFields = { ...updateData, dealStatus: editDeal.dealStatus }; // this now always exists
+    try {
+      const fd = new FormData();
+      Object.entries(updateData).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") fd.append(k, v);
+      });
 
-    const res = await fetch(`http://localhost:5000/api/crm/updateCrm/${editDeal.id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(updatedFields),
-    });
+      // ensure dealStatus present
+      fd.append("dealStatus", editDeal.dealStatus || "qualified");
 
-    if (!res.ok) throw new Error();
-    setPopup({ show: true, message: "Deal updated successfully!", type: "success" });
-    setEditDeal(null);
-    fetchDeals();
-  } catch {
-    setPopup({ show: true, message: "Failed to update deal", type: "error" });
-  }
-};
+      if (updateImage) fd.append("image", updateImage);
 
+      const id = editDeal._id || editDeal.id;
+      const res = await fetch(`http://localhost:5000/api/crm/updateCrm/${id}`, {
+        method: "PUT",
+        body: fd,
+      });
+
+      if (!res.ok) throw new Error();
+      setPopup({ show: true, message: "Deal updated successfully!", type: "success" });
+      setEditDeal(null);
+      fetchDeals();
+    } catch {
+      setPopup({ show: true, message: "Failed to update deal", type: "error" });
+    }
+  };
 
   return (
     <div className="deals-container">
@@ -92,6 +105,7 @@ const Deals = () => {
       <table className="deals-table">
         <thead>
           <tr>
+            <th>Image</th>
             <th>Name</th>
             <th>Company</th>
             <th>Email</th>
@@ -105,96 +119,102 @@ const Deals = () => {
         </thead>
         <tbody>
           {deals.length > 0 ? (
-            deals.map((deal) => (
-              <tr key={deal._id || deal.id}>
-                <td>{deal.name}</td>
-                <td>{deal.company}</td>
-                <td>{deal.email}</td>
-                <td>{deal.phone}</td>
-                <td>{deal.city}</td>
-                <td>
-                  {expandedRowIds.has(deal._id || deal.id) ? (
-                    <div className="details">
-                      <div><strong>State:</strong> {deal.state || "-"}</div>
-                      <div><strong>Pincode:</strong> {deal.pincode || "-"}</div>
-                      <div><strong>Address:</strong> {deal.address || "-"}</div>
+            deals.map((deal) => {
+              const id = deal._id || deal.id;
+              return (
+                <tr key={id}>
+                  <td style={{ width: 80, textAlign: "center" }}>
+                    {deal.image ? (
+                      <img
+                        src={`http://localhost:5000/uploads/${deal.image}`}
+                        alt="thumb"
+                        style={{ width: 50, height: 50, objectFit: "cover", borderRadius: 6 }}
+                      />
+                    ) : (
+                      <span style={{ fontSize: 12, color: "#777" }}>No Image</span>
+                    )}
+                  </td>
+                  <td>{deal.name}</td>
+                  <td>{deal.company}</td>
+                  <td>{deal.email}</td>
+                  <td>{deal.phone}</td>
+                  <td>{deal.city}</td>
+                  <td>
+                    {expandedRowIds.has(id) ? (
+                      <div className="details">
+                        <div><strong>State:</strong> {deal.state || "-"}</div>
+                        <div><strong>Pincode:</strong> {deal.pincode || "-"}</div>
+                        <div><strong>Address:</strong> {deal.address || "-"}</div>
+                        <button
+                          type="button"
+                          className="link-btn"
+                          onClick={() => {
+                            const next = new Set(expandedRowIds);
+                            next.delete(id);
+                            setExpandedRowIds(next);
+                          }}
+                        >
+                          Hide
+                        </button>
+                      </div>
+                    ) : (
                       <button
                         type="button"
                         className="link-btn"
                         onClick={() => {
-                          const id = deal._id || deal.id;
                           const next = new Set(expandedRowIds);
-                          next.delete(id);
+                          next.add(id);
                           setExpandedRowIds(next);
                         }}
                       >
-                        Hide
+                        View more
                       </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className="link-btn"
-                      onClick={() => {
-                        const id = deal._id || deal.id;
-                        const next = new Set(expandedRowIds);
-                        next.add(id);
-                        setExpandedRowIds(next);
+                    )}
+                  </td>
+                  <td>{deal.requirements || deal.requirement || "-"}</td>
+                  <td>
+                    <select
+                      className={`status-dropdown ${deal.dealStatus === "Junk Lead" ? "junk" : ""}`}
+                      value={deal.dealStatus || "qualified"}
+                      onChange={(e) => {
+                        const newDealStatus = e.target.value;
+                        setDeals((prev) =>
+                          prev.map((d) =>
+                            (d._id || d.id) === id ? { ...d, dealStatus: newDealStatus } : d
+                          )
+                        );
+                        if (editDeal && (editDeal._id || editDeal.id) === id) {
+                          setEditDeal((prev) => ({ ...prev, dealStatus: newDealStatus }));
+                        }
                       }}
                     >
-                      View more
-                    </button>
-                  )}
-                </td>
-                <td>{deal.requirements || deal.requirement || "-"}</td>
-                <td>
-                  <select
-                    className={`status-dropdown ${deal.dealStatus === "Junk Lead" ? "junk" : ""}`}
-                    value={deal.dealStatus || "qualified"}
-                    onChange={(e) => {
-                      const newDealStatus = e.target.value;
-
-                      // Update deals state
-                      setDeals((prev) =>
-                        prev.map((d) =>
-                          (d._id || d.id) === (deal._id || deal.id)
-                            ? { ...d, dealStatus: newDealStatus }
-                            : d
-                        )
-                      );
-
-                      // If editing this deal, update editDeal
-                      if (editDeal && (editDeal._id || editDeal.id) === (deal._id || deal.id)) {
-                        setEditDeal((prev) => ({ ...prev, dealStatus: newDealStatus }));
-                      }
-                    }}
-                  >
-                    <option>qualified</option>
-                    <option>not qualified</option>
-                    <option>contact in future</option>
-                    <option>lost deal</option>
-                  </select>
-                </td>
-                <td>
-                  <div className="kebab-menu-container">
-                    <button
-                      type="button"
-                      className="kebab-btn"
-                      onClick={() => setOpenMenuRowId((prev) => (prev === (deal._id || deal.id) ? null : (deal._id || deal.id)))}
-                      aria-label="Actions"
-                    >
-                      ⋮
-                    </button>
-                    {openMenuRowId === (deal._id || deal.id) && (
-                      <div className="kebab-dropdown">
-                        <button onClick={() => handleEdit(deal)} className="update-btn">Update</button>
-                        <button onClick={() => handleDelete(deal.id)} className="delete-btn">Delete</button>
-                      </div>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))
+                      <option>qualified</option>
+                      <option>not qualified</option>
+                      <option>contact in future</option>
+                      <option>lost deal</option>
+                    </select>
+                  </td>
+                  <td>
+                    <div className="kebab-menu-container">
+                      <button
+                        type="button"
+                        className="kebab-btn"
+                        onClick={() => setOpenMenuRowId((prev) => (prev === id ? null : id))}
+                        aria-label="Actions"
+                      >
+                        ⋮
+                      </button>
+                      {openMenuRowId === id && (
+                        <div className="kebab-dropdown">
+                          <button onClick={() => handleEdit(deal)} className="update-btn">Update</button>
+                          <button onClick={() => handleDelete(id)} className="delete-btn">Delete</button>
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })
           ) : (
             <tr>
               <td colSpan="11" className="no-deals">
@@ -209,65 +229,20 @@ const Deals = () => {
       {editDeal && (
         <div className="popup-overlay">
           <div className="popup-box">
-            <h3>Update Deal (ID: {editDeal.id})</h3>
+            <h3>Update Deal (ID: {editDeal._id || editDeal.id})</h3>
             <form onSubmit={handleUpdateSubmit}>
-              <input
-                type="text"
-                name="name"
-                placeholder="Name"
-                defaultValue={editDeal.name}
-                onChange={handleUpdateChange}
-              />
-              <input
-                type="text"
-                name="company"
-                placeholder="Company"
-                defaultValue={editDeal.company}
-                onChange={handleUpdateChange}
-              />
-              <input
-                type="email"
-                name="email"
-                placeholder="Email"
-                defaultValue={editDeal.email}
-                onChange={handleUpdateChange}
-              />
-              <input
-                type="tel"
-                name="phone"
-                placeholder="Phone"
-                defaultValue={editDeal.phone}
-                onChange={handleUpdateChange}
-              />
-              <input
-                type="text"
-                name="city"
-                placeholder="City"
-                defaultValue={editDeal.city}
-                onChange={handleUpdateChange}
-              />
-              <input
-                type="text"
-                name="state"
-                placeholder="State"
-                defaultValue={editDeal.state}
-                onChange={handleUpdateChange}
-              />
-              <input
-                type="text"
-                name="pincode"
-                placeholder="Pincode"
-                defaultValue={editDeal.pincode}
-                onChange={handleUpdateChange}
-              />
-              <textarea
-                name="address"
-                placeholder="Address"
-                defaultValue={editDeal.address}
-                onChange={handleUpdateChange}
-              />
+              <input type="text" name="name" defaultValue={editDeal.name} onChange={handleUpdateChange} />
+              <input type="text" name="company" defaultValue={editDeal.company} onChange={handleUpdateChange} />
+              <input type="email" name="email" defaultValue={editDeal.email} onChange={handleUpdateChange} />
+              <input type="tel" name="phone" defaultValue={editDeal.phone} onChange={handleUpdateChange} />
+              <input type="text" name="city" defaultValue={editDeal.city} onChange={handleUpdateChange} />
+              <input type="text" name="state" defaultValue={editDeal.state} onChange={handleUpdateChange} />
+              <input type="text" name="pincode" defaultValue={editDeal.pincode} onChange={handleUpdateChange} />
+              <textarea name="address" defaultValue={editDeal.address} onChange={handleUpdateChange} />
 
-              {/* Deal Status dropdown inside modal */}
+              <label style={{ fontSize: 13 }}>Replace Image (optional)</label>
+              <input type="file" accept="image/*" onChange={handleUpdateImage} />
+
               <select
                 value={editDeal.dealStatus || "qualified"}
                 onChange={(e) =>
@@ -282,9 +257,7 @@ const Deals = () => {
 
               <div className="form-actions">
                 <button type="submit" className="submit-btn">Save</button>
-                <button type="button" onClick={() => setEditDeal(null)} className="cancel-btn">
-                  Cancel
-                </button>
+                <button type="button" onClick={() => setEditDeal(null)} className="cancel-btn">Cancel</button>
               </div>
             </form>
           </div>

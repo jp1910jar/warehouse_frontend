@@ -19,6 +19,7 @@ const AddAccount = () => {
 
   const [loading, setLoading] = useState(false);
   const [popup, setPopup] = useState({ show: false, message: "", type: "" });
+  const [imageFile, setImageFile] = useState(null);
 
   // default requirement options
   const [requirementsList, setRequirementsList] = useState([
@@ -48,6 +49,11 @@ const AddAccount = () => {
     setFormData({ ...formData, [name]: value });
   };
 
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0] || null;
+    setImageFile(file);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -71,13 +77,20 @@ const AddAccount = () => {
     setPopup({ show: false, message: "", type: "" });
 
     try {
+      const body = new FormData();
+      // append all fields
+      Object.entries({
+        ...formData,
+        requirements: finalRequirement,
+      }).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) body.append(k, v);
+      });
+
+      if (imageFile) body.append("image", imageFile);
+
       const response = await fetch("http://localhost:5000/api/crm/createCrm", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...formData,
-          requirements: finalRequirement,
-        }),
+        body, // FormData — do NOT set Content-Type
       });
 
       const result = await response.json();
@@ -89,6 +102,7 @@ const AddAccount = () => {
           city: "", pincode: "", state: "", phone: "",
           requirements: "", customRequirement: "", quantity: "",
         });
+        setImageFile(null);
       } else {
         setPopup({ show: true, message: `❌ Error: ${result.message || "Something went wrong"}`, type: "error" });
       }
@@ -166,6 +180,12 @@ const AddAccount = () => {
         {/* Row 6: Quantity */}
         <div className="form-row">
           <input type="number" name="quantity" placeholder="Quantity" value={formData.quantity} onChange={handleChange} required />
+        </div>
+
+        {/* Image upload */}
+        <div className="form-row">
+          <label style={{ fontSize: 13, marginBottom: 6 }}>Upload Image (optional)</label>
+          <input type="file" accept="image/*" onChange={handleImageChange} />
         </div>
 
         {/* Button */}
